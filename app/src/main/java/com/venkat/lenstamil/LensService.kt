@@ -1,4 +1,4 @@
-    package com.venkat.lenstamil
+package com.venkat.lenstamil
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -158,13 +158,13 @@ class LensService : Service() {
             }
         }
         frameParams = WindowManager.LayoutParams(
-            750, 320, overlayType(),
+            1000, 960, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80
-            y = 600
+            x = 40
+            y = 200
         }
         var downX = 0f
         var downY = 0f
@@ -203,7 +203,7 @@ class LensService : Service() {
     private fun showResult() {
         resultView = TextView(this).apply {
             text = "Frame-அ English மேல வைங்க, தானா படிக்கும் 👀"
-            textSize = 12f
+            textSize = 18f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(220, 0, 0, 0))
             setPadding(32, 24, 32, 24)
