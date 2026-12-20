@@ -42,7 +42,19 @@ class LensService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var latestBitmap: Bitmap? = null
+    private var screenWidth = 0
+    private var screenHeight = 0
+    private var lastEnglish = ""
+    private var busy = false
     private val handler = Handler(Looper.getMainLooper())
+
+    private val loop = object : Runnable {
+        override fun run() {
+            captureAndTranslate()
+            handler.postDelayed(this, 1500)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -57,12 +69,53 @@ class LensService : Service() {
         }
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = manager.getMediaProjection(resultCode, data)
-        projection?.registerCallback(object : MediaProjection.Callback() {}, handler)
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                stopSelf()
+            }
+        }, handler)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showFrame()
         showResult()
-        Toast.makeText(this, "Frame-அ இழுத்து வச்சு தட்டுங்க 🔍 Long press = close", Toast.LENGTH_LONG).show()
+        setupCapture()
+        handler.postDelayed(loop, 800)
+        Toast.makeText(this, "Frame வச்சாலே படிக்கும் 🟩 Long press = close", Toast.LENGTH_LONG).show()
         return START_NOT_STICKY
+    }
+
+    private fun setupCapture() {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+        screenWidth = metrics.widthPixels
+        screenHeight = metrics.heightPixels
+        val density = metrics.densityDpi
+        imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+        imageReader?.setOnImageAvailableListener({ reader ->
+            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            try {
+                val plane = image.planes[0]
+                val buffer = plane.buffer
+                val pixelStride = plane.pixelStride
+                val rowStride = plane.rowStride
+                val rowPadding = rowStride - pixelStride * screenWidth
+                val bitmap = Bitmap.createBitmap(
+                    screenWidth + rowPadding / pixelStride,
+                    screenHeight,
+                    Bitmap.Config.ARGB_8888
+                )
+                bitmap.copyPixelsFromBuffer(buffer)
+                latestBitmap = Bitmap.createBitmap(bitmap, 0, 0, screenWidth, screenHeight)
+            } catch (e: Exception) {
+            } finally {
+                image.close()
+            }
+        }, handler)
+        virtualDisplay = projection?.createVirtualDisplay(
+            "LensTamil", screenWidth, screenHeight, density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            imageReader?.surface, null, handler
+        )
     }
 
     private fun startForegroundWithNotification() {
@@ -99,7 +152,7 @@ class LensService : Service() {
     private fun showFrame() {
         frame = View(this).apply {
             background = GradientDrawable().apply {
-                setColor(Color.argb(30, 0, 200, 0))
+                setColor(Color.TRANSPARENT)
                 setStroke(6, Color.GREEN)
                 cornerRadius = 24f
             }
@@ -136,8 +189,8 @@ class LensService : Service() {
                     if (time > 800 && moved < 30) {
                         Toast.makeText(this, "Lens close 👋", Toast.LENGTH_SHORT).show()
                         stopSelf()
-                    } else if (moved < 30) {
-                        captureAndTranslate()
+                    } else {
+                        lastEnglish = ""
                     }
                     true
                 }
@@ -149,7 +202,7 @@ class LensService : Service() {
 
     private fun showResult() {
         resultView = TextView(this).apply {
-            text = "Frame-க்குள்ள English வச்சு frame-அ தட்டுங்க"
+            text = "Frame-அ English மேல வைங்க, தானா படிக்கும் 👀"
             textSize = 22f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(220, 0, 0, 0))
@@ -166,88 +219,43 @@ class LensService : Service() {
     }
 
     private fun captureAndTranslate() {
-        resultView.text = "படிக்கிறேன்... 👀"
+        if (busy) return
+        val bitmap = latestBitmap ?: return
         val location = IntArray(2)
         frame.getLocationOnScreen(location)
-        val cropX = location[0]; val cropY = location[1]
-        val cropW = frame.width; val cropH = frame.height
-        frame.visibility = View.INVISIBLE
-        resultView.visibility = View.INVISIBLE
-        handler.postDelayed({
-            try {
-                captureScreen { bitmap ->
-                    frame.visibility = View.VISIBLE
-                    resultView.visibility = View.VISIBLE
-                    if (bitmap == null) {
-                        resultView.text = "Screen படிக்க முடியல ❌"
-                        return@captureScreen
-                    }
-                    val x = cropX.coerceIn(0, bitmap.width - 1)
-                    val y = cropY.coerceIn(0, bitmap.height - 1)
-                    val w = cropW.coerceAtMost(bitmap.width - x)
-                    val h = cropH.coerceAtMost(bitmap.height - y)
-                    val cropped = Bitmap.createBitmap(bitmap, x, y, w, h)
-                    readText(cropped)
-                }
-            } catch (e: Exception) {
-                frame.visibility = View.VISIBLE
-                resultView.visibility = View.VISIBLE
-                resultView.text = "Error ❌ ${e.message}"
-            }
-        }, 350)
-    }
-
-    private fun captureScreen(callback: (Bitmap?) -> Unit) {
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
-        imageReader?.close()
-        virtualDisplay?.release()
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        var done = false
-        imageReader?.setOnImageAvailableListener({ reader ->
-            if (done) return@setOnImageAvailableListener
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            done = true
-            try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val pixelStride = plane.pixelStride
-                val rowStride = plane.rowStride
-                val rowPadding = rowStride - pixelStride * width
-                val bitmap = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
-                bitmap.copyPixelsFromBuffer(buffer)
-                val finalBitmap = Bitmap.createBitmap(bitmap, 0, 0, width, height)
-                image.close()
-                virtualDisplay?.release()
-                callback(finalBitmap)
-            } catch (e: Exception) {
-                image.close()
-                callback(null)
-            }
-        }, handler)
-        virtualDisplay = projection?.createVirtualDisplay(
-            "LensTamil", width, height, density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface, null, handler
-        )
+        try {
+            val inset = 14
+            val x = (location[0] + inset).coerceIn(0, bitmap.width - 1)
+            val y = (location[1] + inset).coerceIn(0, bitmap.height - 1)
+            val w = (frame.width - inset * 2).coerceAtMost(bitmap.width - x)
+            val h = (frame.height - inset * 2).coerceAtMost(bitmap.height - y)
+            if (w <= 0 || h <= 0) return
+            val cropped = Bitmap.createBitmap(bitmap, x, y, w, h)
+            readText(cropped)
+        } catch (e: Exception) {
+        }
     }
 
     private fun readText(bitmap: Bitmap) {
+        busy = true
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { visionText ->
                 val english = visionText.text.trim()
                 if (english.isEmpty()) {
-                    resultView.text = "Text தெரியல சார் ❌ Frame-அ சரியா வைங்க"
+                    if (lastEnglish.isNotEmpty()) {
+                        lastEnglish = ""
+                        resultView.text = "Frame-அ English மேல வைங்க 👀"
+                    }
+                    busy = false
+                } else if (english == lastEnglish) {
+                    busy = false
                 } else {
+                    lastEnglish = english
                     translate(english)
                 }
             }
-            .addOnFailureListener { resultView.text = "படிக்க முடியல ❌ ${it.message}" }
+            .addOnFailureListener { busy = false }
     }
 
     private fun translate(english: String) {
@@ -256,12 +264,19 @@ class LensService : Service() {
             .setTargetLanguage(TranslateLanguage.TAMIL)
             .build()
         Translation.getClient(options).translate(english)
-            .addOnSuccessListener { tamil -> resultView.text = tamil }
-            .addOnFailureListener { resultView.text = "மொழி மாத்த முடியல ❌" }
+            .addOnSuccessListener { tamil ->
+                resultView.text = tamil
+                busy = false
+            }
+            .addOnFailureListener {
+                resultView.text = "மொழி மாத்த முடியல ❌"
+                busy = false
+            }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        handler.removeCallbacks(loop)
         try { windowManager.removeView(frame) } catch (e: Exception) {}
         try { windowManager.removeView(resultView) } catch (e: Exception) {}
         virtualDisplay?.release()
