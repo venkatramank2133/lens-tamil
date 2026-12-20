@@ -38,7 +38,9 @@ class LensService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var frame: View
     private lateinit var resultView: TextView
+    private lateinit var ball: TextView
     private lateinit var frameParams: WindowManager.LayoutParams
+    private lateinit var ballParams: WindowManager.LayoutParams
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
@@ -47,11 +49,12 @@ class LensService : Service() {
     private var screenHeight = 0
     private var lastEnglish = ""
     private var busy = false
+    private var frameShown = false
     private val handler = Handler(Looper.getMainLooper())
 
     private val loop = object : Runnable {
         override fun run() {
-            captureAndTranslate()
+            if (frameShown) captureAndTranslate()
             handler.postDelayed(this, 1500)
         }
     }
@@ -77,9 +80,10 @@ class LensService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showFrame()
         showResult()
+        showBall()
         setupCapture()
         handler.postDelayed(loop, 800)
-        Toast.makeText(this, "Frame வச்சாலே படிக்கும் 🟩 Long press = close", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "🔍 பந்த தொட்டா frame வரும்", Toast.LENGTH_LONG).show()
         return START_NOT_STICKY
     }
 
@@ -127,14 +131,14 @@ class LensService : Service() {
         val notification: Notification = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, channelId)
                 .setContentTitle("Lens Tamil 🔍")
-                .setContentText("Lens frame மிதக்குது")
+                .setContentText("பந்து மிதக்குது")
                 .setSmallIcon(android.R.drawable.ic_menu_search)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
                 .setContentTitle("Lens Tamil 🔍")
-                .setContentText("Lens frame மிதக்குது")
+                .setContentText("பந்து மிதக்குது")
                 .setSmallIcon(android.R.drawable.ic_menu_search)
                 .build()
         }
@@ -149,39 +153,42 @@ class LensService : Service() {
         if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
-    private fun showFrame() {
-        frame = View(this).apply {
+    private fun showBall() {
+        ball = TextView(this).apply {
+            text = "🔍"
+            textSize = 26f
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                setStroke(6, Color.GREEN)
-                cornerRadius = 26f
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(230, 22, 163, 74))
+                setStroke(4, Color.WHITE)
             }
         }
-        frameParams = WindowManager.LayoutParams(
-            1000, 960, overlayType(),
+        ballParams = WindowManager.LayoutParams(
+            150, 150, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 40
-            y = 200
+            y = 400
         }
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
         var downTime = 0L
-        frame.setOnTouchListener { _, event ->
+        ball.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX; downY = event.rawY
-                    startX = frameParams.x; startY = frameParams.y
+                    startX = ballParams.x; startY = ballParams.y
                     downTime = System.currentTimeMillis(); true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    frameParams.x = startX + (event.rawX - downX).toInt()
-                    frameParams.y = startY + (event.rawY - downY).toInt()
-                    windowManager.updateViewLayout(frame, frameParams); true
+                    ballParams.x = startX + (event.rawX - downX).toInt()
+                    ballParams.y = startY + (event.rawY - downY).toInt()
+                    windowManager.updateViewLayout(ball, ballParams); true
                 }
                 MotionEvent.ACTION_UP -> {
                     val moved = abs(event.rawX - downX) + abs(event.rawY - downY)
@@ -189,10 +196,58 @@ class LensService : Service() {
                     if (time > 800 && moved < 30) {
                         Toast.makeText(this, "Lens close 👋", Toast.LENGTH_SHORT).show()
                         stopSelf()
-                    } else {
+                    } else if (moved < 30) {
+                        frameShown = !frameShown
+                        frame.visibility = if (frameShown) View.VISIBLE else View.GONE
+                        resultView.visibility = if (frameShown) View.VISIBLE else View.GONE
                         lastEnglish = ""
+                        if (frameShown) {
+                            resultView.text = "Frame-அ English மேல வைங்க 👀"
+                        }
                     }
                     true
+                }
+                else -> false
+            }
+        }
+        windowManager.addView(ball, ballParams)
+    }
+
+    private fun showFrame() {
+        frame = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setStroke(6, Color.GREEN)
+                cornerRadius = 26f
+            }
+            visibility = View.GONE
+        }
+        frameParams = WindowManager.LayoutParams(
+            800, 640, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 80
+            y = 600
+        }
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        frame.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = frameParams.x; startY = frameParams.y; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    frameParams.x = startX + (event.rawX - downX).toInt()
+                    frameParams.y = startY + (event.rawY - downY).toInt()
+                    windowManager.updateViewLayout(frame, frameParams); true
+                }
+                MotionEvent.ACTION_UP -> {
+                    lastEnglish = ""; true
                 }
                 else -> false
             }
@@ -203,10 +258,11 @@ class LensService : Service() {
     private fun showResult() {
         resultView = TextView(this).apply {
             text = "Frame-அ English மேல வைங்க, தானா படிக்கும் 👀"
-            textSize = 18f
+            textSize = 16f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(220, 0, 0, 0))
             setPadding(32, 24, 32, 24)
+            visibility = View.GONE
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -279,6 +335,7 @@ class LensService : Service() {
         handler.removeCallbacks(loop)
         try { windowManager.removeView(frame) } catch (e: Exception) {}
         try { windowManager.removeView(resultView) } catch (e: Exception) {}
+        try { windowManager.removeView(ball) } catch (e: Exception) {}
         virtualDisplay?.release()
         imageReader?.close()
         projection?.stop()
