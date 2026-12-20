@@ -154,7 +154,7 @@ class LensService : Service() {
             background = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setStroke(6, Color.GREEN)
-                cornerRadius = 24f
+                cornerRadius = 38f
             }
         }
         frameParams = WindowManager.LayoutParams(
@@ -203,7 +203,7 @@ class LensService : Service() {
     private fun showResult() {
         resultView = TextView(this).apply {
             text = "Frame-அ English மேல வைங்க, தானா படிக்கும் 👀"
-            textSize = 22f
+            textSize = 8f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(220, 0, 0, 0))
             setPadding(32, 24, 32, 24)
