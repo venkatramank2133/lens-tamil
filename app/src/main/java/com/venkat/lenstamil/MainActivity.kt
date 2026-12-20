@@ -26,42 +26,37 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(48, 48, 48, 48)
-            setBackgroundColor(Color.WHITE)
-        }
+        val layout = LinearLayout(this)
+        layout.orientation = LinearLayout.VERTICAL
+        layout.gravity = Gravity.CENTER
+        layout.setPadding(48, 48, 48, 48)
+        layout.setBackgroundColor(Color.WHITE)
 
-        val title = TextView(this).apply {
-            text = "🔍 Lens Tamil"
-            textSize = 32f
-            setTextColor(Color.BLACK)
-            gravity = Gravity.CENTER
-        }
+        val title = TextView(this)
+        title.text = "🔍 Lens Tamil"
+        title.textSize = 32f
+        title.setTextColor(Color.BLACK)
+        title.gravity = Gravity.CENTER
 
-        status = TextView(this).apply {
-            text = "Tamil model download ஆகுது... ⏳"
-            textSize = 18f
-            setTextColor(Color.DKGRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 40, 0, 40)
-        }
+        status = TextView(this)
+        status.text = "Tamil model download ஆகுது... ⏳"
+        status.textSize = 18f
+        status.setTextColor(Color.DKGRAY)
+        status.gravity = Gravity.CENTER
+        status.setPadding(0, 40, 0, 40)
 
-        val button = Button(this).apply {
-            text = "LENS START பண்ணு 🔍"
-            textSize = 20f
-            setPadding(32, 32, 32, 32)
-            setOnClickListener { startLens() }
-        }
+        val button = Button(this)
+        button.text = "LENS START பண்ணு 🔍"
+        button.textSize = 20f
+        button.setPadding(32, 32, 32, 32)
+        button.setOnClickListener { startLens() }
 
-        val help = TextView(this).apply {
-            text = "பச்சை frame மிதக்கும் 🟩\nFrame-அ இழுத்து English மேல வச்சு தட்டுங்க\nLong press பண்ணா close ஆகும்"
-            textSize = 16f
-            setTextColor(Color.GRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 40, 0, 0)
-        }
+        val help = TextView(this)
+        help.text = "பச்சை frame மிதக்கும் 🟩\nFrame-அ இழுத்து English மேல வச்சு தட்டுங்க\nLong press பண்ணா close ஆகும்"
+        help.textSize = 16f
+        help.setTextColor(Color.GRAY)
+        help.gravity = Gravity.CENTER
+        help.setPadding(0, 40, 0, 0)
 
         layout.addView(title)
         layout.addView(status)
@@ -108,10 +103,9 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
-                val intent = Intent(this, LensService::class.java).apply {
-                    putExtra("resultCode", resultCode)
-                    putExtra("data", data)
-                }
+                val intent = Intent(this@MainActivity, LensService::class.java)
+                intent.putExtra("resultCode", resultCode)
+                intent.putExtra("data", data)
                 if (Build.VERSION.SDK_INT >= 26) {
                     startForegroundService(intent)
                 } else {
