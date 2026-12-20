@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -49,7 +48,6 @@ class LensService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundWithNotification()
-
         val resultCode = intent?.getIntExtra("resultCode", 0) ?: 0
         @Suppress("DEPRECATION")
         val data = intent?.getParcelableExtra<Intent>("data")
@@ -57,11 +55,9 @@ class LensService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = manager.getMediaProjection(resultCode, data)
         projection?.registerCallback(object : MediaProjection.Callback() {}, handler)
-
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         showFrame()
         showResult()
@@ -109,8 +105,7 @@ class LensService : Service() {
             }
         }
         frameParams = WindowManager.LayoutParams(
-            750, 320,
-            overlayType(),
+            750, 320, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -118,28 +113,22 @@ class LensService : Service() {
             x = 80
             y = 300
         }
-
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
         var downTime = 0L
-
         frame.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    downY = event.rawY
-                    startX = frameParams.x
-                    startY = frameParams.y
-                    downTime = System.currentTimeMillis()
-                    true
+                    downX = event.rawX; downY = event.rawY
+                    startX = frameParams.x; startY = frameParams.y
+                    downTime = System.currentTimeMillis(); true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     frameParams.x = startX + (event.rawX - downX).toInt()
                     frameParams.y = startY + (event.rawY - downY).toInt()
-                    windowManager.updateViewLayout(frame, frameParams)
-                    true
+                    windowManager.updateViewLayout(frame, frameParams); true
                 }
                 MotionEvent.ACTION_UP -> {
                     val moved = abs(event.rawX - downX) + abs(event.rawY - downY)
@@ -161,7 +150,7 @@ class LensService : Service() {
     private fun showResult() {
         resultView = TextView(this).apply {
             text = "Frame-க்குள்ள English வச்சு frame-அ தட்டுங்க"
-            textSize = 17f
+            textSize = 22f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(220, 0, 0, 0))
             setPadding(32, 24, 32, 24)
@@ -172,9 +161,7 @@ class LensService : Service() {
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.BOTTOM
-        }
+        ).apply { gravity = Gravity.BOTTOM }
         windowManager.addView(resultView, params)
     }
 
@@ -182,14 +169,10 @@ class LensService : Service() {
         resultView.text = "படிக்கிறேன்... 👀"
         val location = IntArray(2)
         frame.getLocationOnScreen(location)
-        val cropX = location[0]
-        val cropY = location[1]
-        val cropW = frame.width
-        val cropH = frame.height
-
+        val cropX = location[0]; val cropY = location[1]
+        val cropW = frame.width; val cropH = frame.height
         frame.visibility = View.INVISIBLE
         resultView.visibility = View.INVISIBLE
-
         handler.postDelayed({
             try {
                 captureScreen { bitmap ->
@@ -221,11 +204,9 @@ class LensService : Service() {
         val width = metrics.widthPixels
         val height = metrics.heightPixels
         val density = metrics.densityDpi
-
         imageReader?.close()
         virtualDisplay?.release()
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-
         var done = false
         imageReader?.setOnImageAvailableListener({ reader ->
             if (done) return@setOnImageAvailableListener
@@ -237,9 +218,7 @@ class LensService : Service() {
                 val pixelStride = plane.pixelStride
                 val rowStride = plane.rowStride
                 val rowPadding = rowStride - pixelStride * width
-                val bitmap = Bitmap.createBitmap(
-                    width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888
-                )
+                val bitmap = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
                 bitmap.copyPixelsFromBuffer(buffer)
                 val finalBitmap = Bitmap.createBitmap(bitmap, 0, 0, width, height)
                 image.close()
@@ -250,7 +229,6 @@ class LensService : Service() {
                 callback(null)
             }
         }, handler)
-
         virtualDisplay = projection?.createVirtualDisplay(
             "LensTamil", width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
@@ -260,8 +238,7 @@ class LensService : Service() {
 
     private fun readText(bitmap: Bitmap) {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val image = InputImage.fromBitmap(bitmap, 0)
-        recognizer.process(image)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { visionText ->
                 val english = visionText.text.trim()
                 if (english.isEmpty()) {
@@ -270,9 +247,7 @@ class LensService : Service() {
                     translate(english)
                 }
             }
-            .addOnFailureListener {
-                resultView.text = "படிக்க முடியல ❌ ${it.message}"
-            }
+            .addOnFailureListener { resultView.text = "படிக்க முடியல ❌ ${it.message}" }
     }
 
     private fun translate(english: String) {
@@ -280,14 +255,9 @@ class LensService : Service() {
             .setSourceLanguage(TranslateLanguage.ENGLISH)
             .setTargetLanguage(TranslateLanguage.TAMIL)
             .build()
-        val translator = Translation.getClient(options)
-        translator.translate(english)
-            .addOnSuccessListener { tamil ->
-                resultView.text = "$english\n\n➡️ $tamil"
-            }
-            .addOnFailureListener {
-                resultView.text = "$english\n\nTranslate fail ❌ Model download ஆகல போல"
-            }
+        Translation.getClient(options).translate(english)
+            .addOnSuccessListener { tamil -> resultView.text = tamil }
+            .addOnFailureListener { resultView.text = "மொழி மாத்த முடியல ❌" }
     }
 
     override fun onDestroy() {
