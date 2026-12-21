@@ -156,7 +156,7 @@ class LensService : Service() {
     private fun showBall() {
         ball = TextView(this).apply {
             text = "🔍"
-            textSize = 26f
+            textSize = 20f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -165,7 +165,7 @@ class LensService : Service() {
             }
         }
         ballParams = WindowManager.LayoutParams(
-            150, 150, overlayType(),
+            100, 100, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -223,7 +223,7 @@ class LensService : Service() {
             visibility = View.GONE
         }
         frameParams = WindowManager.LayoutParams(
-            800, 640, overlayType(),
+            800, 240, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
